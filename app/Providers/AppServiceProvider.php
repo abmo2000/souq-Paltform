@@ -25,7 +25,6 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Str;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -62,13 +61,6 @@ class AppServiceProvider extends ServiceProvider
             $view->with('siteLogoUrl', filled($logoPath)
                 ? Storage::disk('public')->url($logoPath)
                 : null);
-        });
-
-        RateLimiter::for('login', function (Request $request): Limit {
-            $email = $request->input('email');
-            $email = is_string($email) ? Str::transliterate(Str::lower($email)) : '';
-
-            return Limit::perMinute(5)->by($email.'|'.$request->ip());
         });
 
         RateLimiter::for('presence', fn (Request $request): Limit => Limit::perMinute(4)

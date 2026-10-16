@@ -37,13 +37,17 @@ Registration asks for:
 - **Address**: optional, up to 500 characters.
 - **Password and confirmation**: required and validated with Laravel's configured password defaults.
 
+The registration form includes a hidden honeypot field; submissions that fill it are discarded without creating an account. Public and supervisor login share progressive per-IP cooldowns after failed credentials: 1, 5, 15, 30, 60, then 90 minutes, followed by a 24-hour IP block. Durations and thresholds are configurable in `config/souq.php` under `auth`.
+
 Phone and WhatsApp values are normalized in `App\Support\EgyptianMobileNumber` before validation and storage. Normalization trims whitespace, removes spaces, dashes, and parentheses, converts Arabic-Indic and Persian numerals to Western digits, handles a leading `+20`, `0020`, or `20`, and accepts the number with or without its leading zero. The stored canonical format is 11 digits matching `01[0125]` followed by 8 digits, such as `01012345678`.
 
-Registration signs in the new account. Login accepts email and password, supports **Remember me**, regenerates the session on success, and returns a generic error for invalid credentials. Login attempts are limited to five per minute for each email/IP combination; registration submissions are also throttled.
+Registration signs in the new account. Login accepts email and password, supports **Remember me**, regenerates the session on success, and returns a generic error for invalid credentials. Registration submissions are also throttled.
 
 ### Strikes, notifications, and strike limits
 
 Supervisors can remove visible comments with a required reason and optionally issue an active strike to the commenter. Active strikes stay recorded until a supervisor revokes them, and the active count is shown in the supervisor user list and detail view. Public users receive in-app database notifications for removals and revocations, can open `/notifications` to read them in reverse chronological order, and see a banner when they are exactly at two active strikes. The limit itself is configured in `config/souq.php` under `moderation.strike_limit`; it is informational and does not auto-block accounts.
+
+Supervisors can use **Send notification** in the panel to send a short in-app message to selected public users or all public users. Messages appear on the users' `/notifications` page.
 
 ### Supervisor panel
 

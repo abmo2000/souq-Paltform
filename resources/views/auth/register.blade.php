@@ -15,6 +15,10 @@
         @if ($legalPagesAvailable)
         <form method="POST" action="{{ route('register') }}" class="space-y-5">
             @csrf
+            <div style="position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none;" aria-hidden="true">
+                <label for="website">Website</label>
+                <input id="website" name="website" type="checkbox" tabindex="-1" autocomplete="off">
+            </div>
             <input type="hidden" name="client_screen" data-client-signal="screen">
             <input type="hidden" name="client_timezone" data-client-signal="timezone">
             <input type="hidden" name="client_language" data-client-signal="language">

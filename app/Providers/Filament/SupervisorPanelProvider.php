@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Auth\Pages\SupervisorLogin;
 use App\Filament\Widgets\UserStatsOverview;
 use App\Http\Middleware\SetSupervisorLocale;
 use App\Http\Middleware\SetSupervisorSessionCookie;
@@ -31,7 +32,7 @@ class SupervisorPanelProvider extends PanelProvider
             ->id('supervisor')
             ->path('supervisor')
             ->authGuard('admin')
-            ->login()
+            ->login(SupervisorLogin::class)
             ->databaseNotifications()
             ->colors([
                 'primary' => Color::Amber,

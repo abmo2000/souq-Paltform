@@ -8,6 +8,7 @@ use App\Http\Requests\Auth\LoginRequest;
 use App\Models\Post;
 use App\Models\User;
 use App\Support\AccessLogger;
+use App\Support\LoginAttemptLimiter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -34,24 +35,45 @@ class AuthenticatedSessionController extends Controller
         return view('auth.login');
     }
 
-    public function store(LoginRequest $request, AccessLogger $accessLogger): RedirectResponse
+    public function store(
+        LoginRequest $request,
+        AccessLogger $accessLogger,
+        LoginAttemptLimiter $loginAttemptLimiter,
+    ): RedirectResponse
     {
+        $remainingSeconds = $loginAttemptLimiter->secondsUntilAllowed($request->ip());
+
+        if ($remainingSeconds > 0) {
+            return back()
+                ->withErrors(['email' => $this->loginRateLimitMessage($remainingSeconds)])
+                ->onlyInput('email');
+        }
+
         $credentials = $request->safe()->only(['email', 'password']);
         $user = Auth::getProvider()->retrieveByCredentials($credentials);
 
         if (! $user instanceof User || ! Auth::getProvider()->validateCredentials($user, $credentials)) {
+            $waitSeconds = $loginAttemptLimiter->recordFailure($request->ip());
+
             return back()
-                ->withErrors(['email' => __('auth.failed')])
+                ->withErrors([
+                    'email' => $waitSeconds > 0
+                        ? $this->loginRateLimitMessage($waitSeconds)
+                        : __('auth.failed'),
+                ])
                 ->onlyInput('email');
         }
 
         if ($user->isBlocked()) {
+            $loginAttemptLimiter->clear($request->ip());
+
             return back()
                 ->withErrors(['email' => __('ui.account_suspended')])
                 ->onlyInput('email');
         }
 
         Auth::login($user, $request->boolean('remember'));
+        $loginAttemptLimiter->clear($request->ip());
         $request->session()->regenerate();
         DB::table('users')
             ->where('id', Auth::id())
@@ -78,5 +100,16 @@ class AuthenticatedSessionController extends Controller
         $request->session()->regenerateToken();
 
         return redirect()->route('home');
+    }
+
+    private function loginRateLimitMessage(int $waitSeconds): string
+    {
+        if ($waitSeconds >= 86400) {
+            return __('auth.rate_limited_day');
+        }
+
+        return __('auth.rate_limited_minutes', [
+            'minutes' => (int) ceil($waitSeconds / 60),
+        ]);
     }
 }

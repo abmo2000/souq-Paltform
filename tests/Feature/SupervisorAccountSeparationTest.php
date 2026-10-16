@@ -3,8 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Admin;
+use App\Filament\Auth\Pages\SupervisorLogin;
 use App\Models\User;
-use Filament\Auth\Pages\Login;
+use App\Support\LoginAttemptLimiter;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
@@ -21,16 +22,22 @@ class SupervisorAccountSeparationTest extends TestCase
         parent::setUp();
 
         Filament::setCurrentPanel(Filament::getPanel('supervisor'));
+        app(LoginAttemptLimiter::class)->clear('127.0.0.1');
     }
 
     public function test_admin_credentials_work_on_the_supervisor_login_only(): void
     {
+        $limiter = app(LoginAttemptLimiter::class);
+        for ($attempt = 0; $attempt < 4; $attempt++) {
+            $limiter->recordFailure('127.0.0.1');
+        }
+
         $admin = Admin::factory()->create([
             'email' => 'supervisor@example.test',
             'password' => 'CorrectHorse42!',
         ]);
 
-        Livewire::test(Login::class)
+        Livewire::test(SupervisorLogin::class)
             ->fillForm([
                 'email' => $admin->email,
                 'password' => 'CorrectHorse42!',
@@ -40,6 +47,7 @@ class SupervisorAccountSeparationTest extends TestCase
 
         $this->assertAuthenticatedAs($admin, 'admin');
         $this->assertGuest('web');
+        $this->assertSame(0, $limiter->recordFailure('127.0.0.1'));
 
         $this->from('/login')->post('/login', [
             'email' => $admin->email,
@@ -92,7 +100,7 @@ class SupervisorAccountSeparationTest extends TestCase
             ->where('id', $legacyUser->id)
             ->update(['is_admin' => true]);
 
-        Livewire::test(Login::class)
+        Livewire::test(SupervisorLogin::class)
             ->fillForm([
                 'email' => $user->email,
                 'password' => 'CorrectHorse42!',
@@ -100,7 +108,7 @@ class SupervisorAccountSeparationTest extends TestCase
             ->call('authenticate')
             ->assertHasFormErrors();
 
-        Livewire::test(Login::class)
+        Livewire::test(SupervisorLogin::class)
             ->fillForm([
                 'email' => $legacyUser->email,
                 'password' => 'CorrectHorse42!',
@@ -110,6 +118,30 @@ class SupervisorAccountSeparationTest extends TestCase
 
         $this->assertGuest('admin');
         $this->assertDatabaseMissing('admins', ['email' => $user->email]);
+    }
+
+    public function test_admin_and_public_login_share_progressive_ip_blocking(): void
+    {
+        $user = User::factory()->create(['password' => 'CorrectHorse42!']);
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            Livewire::test(SupervisorLogin::class)
+                ->fillForm([
+                    'email' => 'unknown-supervisor@example.test',
+                    'password' => 'IncorrectPassword42!',
+                ])
+                ->call('authenticate')
+                ->assertHasFormErrors();
+        }
+
+        $this->post('/login', [
+            'email' => $user->email,
+            'password' => 'CorrectHorse42!',
+        ])->assertSessionHasErrors(['email' => __('auth.failed')]);
+
+        $this->assertGuest('admin');
+        $this->assertGuest('web');
+        $this->assertSame(60, app(LoginAttemptLimiter::class)->secondsUntilAllowed('127.0.0.1'));
     }
 
     public function test_legacy_user_admin_flag_does_not_grant_supervisor_panel_access(): void

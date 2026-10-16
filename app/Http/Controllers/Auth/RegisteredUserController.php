@@ -22,6 +22,10 @@ class RegisteredUserController extends Controller
 
     public function store(RegisterRequest $request, AccessLogger $accessLogger, LegalPages $legalPages): RedirectResponse
     {
+        if ($request->filled('website')) {
+            return redirect()->route('home');
+        }
+
         $pages = $legalPages->publishedPair();
 
         if ($pages === null) {

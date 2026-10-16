@@ -1,6 +1,18 @@
 <?php
 
 return [
+    'auth' => [
+        'login_failure_window_seconds' => 86400,
+        'login_failure_stages' => [
+            5 => 60,
+            6 => 300,
+            7 => 900,
+            8 => 1800,
+            9 => 3600,
+            10 => 5400,
+        ],
+        'login_ip_block_seconds' => 86400,
+    ],
     'legal' => [
         'require_reacceptance' => false,
     ],

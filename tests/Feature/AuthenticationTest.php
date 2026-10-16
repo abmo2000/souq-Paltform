@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\LegalPage;
 use App\Models\User;
+use App\Support\LoginAttemptLimiter;
 use Database\Seeders\LegalPagesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -19,6 +20,7 @@ class AuthenticationTest extends TestCase
 
         $this->seed(LegalPagesSeeder::class);
         LegalPage::query()->update(['is_published' => true]);
+        app(LoginAttemptLimiter::class)->clear('127.0.0.1');
     }
 
     public function test_registration_creates_and_authenticates_a_user(): void
@@ -46,6 +48,23 @@ class AuthenticationTest extends TestCase
             'email' => 'new@example.com',
             'is_admin' => false,
         ]);
+    }
+
+    public function test_registration_honeypot_drops_bot_submissions_without_creating_a_user(): void
+    {
+        $this->get(route('register'))
+            ->assertOk()
+            ->assertSee('name="website"', false)
+            ->assertSee('name="website" type="checkbox"', false)
+            ->assertSee('opacity: 0', false)
+            ->assertDontSee('left: -10000px', false);
+
+        $this->post(route('register'), $this->validRegistrationData([
+            'website' => 'https://automated-bot.example',
+        ]))->assertRedirect(route('home'));
+
+        $this->assertDatabaseMissing('users', ['email' => 'new@example.com']);
+        $this->assertGuest();
     }
 
     public function test_guest_authentication_pages_render_in_arabic_rtl(): void
@@ -193,6 +212,11 @@ class AuthenticationTest extends TestCase
 
     public function test_login_authenticates_with_email_and_password(): void
     {
+        $limiter = app(LoginAttemptLimiter::class);
+        for ($attempt = 0; $attempt < 4; $attempt++) {
+            $limiter->recordFailure('127.0.0.1');
+        }
+
         $user = User::factory()->create(['password' => 'CorrectHorse42!']);
 
         $response = $this->post(route('login'), [
@@ -204,6 +228,7 @@ class AuthenticationTest extends TestCase
         $response->assertRedirect(route('home'));
         $this->assertAuthenticatedAs($user);
         $this->assertNotNull($user->fresh()->getRememberToken());
+        $this->assertSame(0, $limiter->recordFailure('127.0.0.1'));
     }
 
     public function test_login_shows_a_generic_error_for_wrong_credentials(): void
@@ -257,7 +282,7 @@ class AuthenticationTest extends TestCase
             ->assertDontSee(__('ui.welcome', ['name' => $user->name]));
     }
 
-    public function test_login_is_throttled_after_five_attempts_per_email_and_ip(): void
+    public function test_login_failures_trigger_escalating_ip_cooldowns(): void
     {
         $payload = [
             'email' => 'unknown@example.com',
@@ -268,7 +293,51 @@ class AuthenticationTest extends TestCase
             $this->post(route('login'), $payload)->assertSessionHasErrors(['email']);
         }
 
-        $this->post(route('login'), $payload)->assertTooManyRequests();
+        $this->post(route('login'), $payload)->assertSessionHasErrors([
+            'email' => __('auth.rate_limited_minutes', ['minutes' => 1]),
+        ]);
+
+        $limiter = app(LoginAttemptLimiter::class);
+        $this->assertSame(60, $limiter->secondsUntilAllowed('127.0.0.1'));
+
+        $this->travel(61)->seconds();
+        $this->assertSame(0, $limiter->secondsUntilAllowed('127.0.0.1'));
+        $this->post(route('login'), $payload)->assertSessionHasErrors([
+            'email' => __('auth.rate_limited_minutes', ['minutes' => 5]),
+        ]);
+        $this->assertSame(300, $limiter->secondsUntilAllowed('127.0.0.1'));
+    }
+
+    public function test_login_ip_is_blocked_for_twenty_four_hours_after_the_ninety_minute_stage(): void
+    {
+        $payload = [
+            'email' => 'unknown@example.com',
+            'password' => 'IncorrectPassword42!',
+        ];
+
+        foreach ([1, 5, 15, 30, 60, 90] as $index => $minutes) {
+            $attemptsToNextStage = $index === 0 ? 5 : 1;
+
+            for ($attempt = 0; $attempt < $attemptsToNextStage; $attempt++) {
+                $this->post(route('login'), $payload)->assertSessionHasErrors(['email']);
+            }
+
+            $this->post(route('login'), $payload)->assertSessionHasErrors([
+                'email' => __('auth.rate_limited_minutes', ['minutes' => $minutes]),
+            ]);
+
+            $this->travel(($minutes * 60) + 1)->seconds();
+        }
+
+        $this->post(route('login'), $payload)->assertSessionHasErrors([
+            'email' => __('auth.rate_limited_day'),
+        ]);
+
+        $this->post(route('login'), $payload)->assertSessionHasErrors([
+            'email' => __('auth.rate_limited_day'),
+        ]);
+
+        $this->assertGreaterThan(86000, app(LoginAttemptLimiter::class)->secondsUntilAllowed('127.0.0.1'));
     }
 
     public function test_registration_is_rate_limited(): void
@@ -291,6 +360,7 @@ class AuthenticationTest extends TestCase
             'password' => 'CorrectHorse42!',
             'password_confirmation' => 'CorrectHorse42!',
             'terms_consent' => '1',
+            'website' => '',
         ], $overrides);
     }
 }
