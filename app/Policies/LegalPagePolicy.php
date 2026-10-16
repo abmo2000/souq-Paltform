@@ -24,7 +24,7 @@ class LegalPagePolicy
 
     public function create(Admin $admin): bool
     {
-        return false;
+        return true;
     }
 
     public function delete(Admin $admin, LegalPage $legalPage): bool

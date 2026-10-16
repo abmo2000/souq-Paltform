@@ -9,7 +9,7 @@ use App\Models\Admin;
 use App\Models\LegalPage;
 use App\Models\User;
 use App\Models\UserAccessLog;
-use Database\Seeders\LegalPageSeeder;
+use Database\Seeders\LegalPagesSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
@@ -379,7 +379,7 @@ class SupervisorUserManagementTest extends TestCase
 
     public function test_public_registration_does_not_allow_admin_status_to_be_set(): void
     {
-        $this->seed(LegalPageSeeder::class);
+        $this->seed(LegalPagesSeeder::class);
         LegalPage::query()->update(['is_published' => true]);
 
         $this->post('/register', [

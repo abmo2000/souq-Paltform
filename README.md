@@ -67,6 +67,9 @@ $admin->password = 'replace-with-a-new-strong-password';
 $admin->save();
 ```
 
+Seed draft Terms and Privacy pages with `php artisan db:seed --class=LegalPagesSeeder`.
+In **Supervisor → Legal pages**, edit each page and set its status to **Published** to enable registration.
+
 The account-separation migration copies existing `users` rows with `is_admin = true` into `admins`, preserving their password hashes and account timestamps. It deliberately leaves those original `users` rows and the `users.is_admin` column untouched. After verifying supervisor logins and moderation history, remove the copied legacy rows and then remove `users.is_admin` in a separately planned cleanup; do not remove them before verification. The migration also changes `users.blocked_by` and `user_moderation_logs.admin_id` to reference `admins`, mapping existing supervisor references by email while preserving their history.
 
 The dashboard's **Market activity** widget shows counts only:

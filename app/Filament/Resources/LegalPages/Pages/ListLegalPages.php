@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\LegalPages\Pages;
 
 use App\Filament\Resources\LegalPages\LegalPageResource;
+use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
 
 class ListLegalPages extends ListRecords
@@ -11,6 +12,8 @@ class ListLegalPages extends ListRecords
 
     protected function getHeaderActions(): array
     {
-        return [];
+        return [
+            CreateAction::make(),
+        ];
     }
 }

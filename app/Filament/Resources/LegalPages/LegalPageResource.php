@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\LegalPages;
 
+use App\Filament\Resources\LegalPages\Pages\CreateLegalPage;
 use App\Filament\Resources\LegalPages\Pages\EditLegalPage;
 use App\Filament\Resources\LegalPages\Pages\ListLegalPages;
 use App\Filament\Resources\LegalPages\RelationManagers\RevisionsRelationManager;
@@ -45,6 +46,7 @@ class LegalPageResource extends Resource
     {
         return [
             'index' => ListLegalPages::route('/'),
+            'create' => CreateLegalPage::route('/create'),
             'edit' => EditLegalPage::route('/{record}/edit'),
         ];
     }

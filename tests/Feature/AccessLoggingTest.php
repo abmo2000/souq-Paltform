@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use App\Models\LegalPage;
 use App\Models\User;
 use App\Models\UserAccessLog;
-use Database\Seeders\LegalPageSeeder;
+use Database\Seeders\LegalPagesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -17,7 +17,7 @@ class AccessLoggingTest extends TestCase
     {
         parent::setUp();
 
-        $this->seed(LegalPageSeeder::class);
+        $this->seed(LegalPagesSeeder::class);
         LegalPage::query()->update(['is_published' => true]);
     }
 

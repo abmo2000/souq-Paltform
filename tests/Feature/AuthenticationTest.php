@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\LegalPage;
 use App\Models\User;
-use Database\Seeders\LegalPageSeeder;
+use Database\Seeders\LegalPagesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -17,7 +17,7 @@ class AuthenticationTest extends TestCase
     {
         parent::setUp();
 
-        $this->seed(LegalPageSeeder::class);
+        $this->seed(LegalPagesSeeder::class);
         LegalPage::query()->update(['is_published' => true]);
     }
 

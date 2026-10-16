@@ -3,12 +3,13 @@
 namespace Tests\Feature;
 
 use App\Actions\UpdateLegalPage;
+use App\Filament\Resources\LegalPages\Pages\CreateLegalPage as CreateLegalPagePage;
 use App\Filament\Resources\LegalPages\Pages\EditLegalPage;
 use App\Models\Admin;
 use App\Models\LegalPage;
 use App\Models\User;
 use App\Support\LegalPages;
-use Database\Seeders\LegalPageSeeder;
+use Database\Seeders\LegalPagesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Livewire;
@@ -20,7 +21,7 @@ class LegalPagesTest extends TestCase
 
     public function test_published_pages_render_and_unpublished_pages_return_not_found(): void
     {
-        $this->seed(LegalPageSeeder::class);
+        $this->seed(LegalPagesSeeder::class);
 
         $this->get(route('legal.terms'))->assertNotFound();
         $this->get(route('legal.privacy'))->assertNotFound();
@@ -61,12 +62,16 @@ class LegalPagesTest extends TestCase
 
     public function test_only_admin_guard_can_open_legal_page_resource(): void
     {
-        $this->seed(LegalPageSeeder::class);
+        $this->seed(LegalPagesSeeder::class);
         $page = LegalPage::query()->where('slug', 'terms')->firstOrFail();
 
         $this->get('/supervisor/legal-pages')->assertRedirect('/supervisor/login');
+        $this->get('/supervisor/legal-pages/create')->assertRedirect('/supervisor/login');
         $this->actingAs(User::factory()->create(), 'web')
             ->get('/supervisor/legal-pages/'.$page->id.'/edit')
+            ->assertRedirect('/supervisor/login');
+        $this->actingAs(User::factory()->create(), 'web')
+            ->get('/supervisor/legal-pages/create')
             ->assertRedirect('/supervisor/login');
 
         $admin = Admin::factory()->create();
@@ -74,6 +79,43 @@ class LegalPagesTest extends TestCase
         $this->actingAs($admin, 'admin')
             ->get('/supervisor/legal-pages/'.$page->id.'/edit')
             ->assertOk();
+        $this->actingAs($admin, 'admin')
+            ->get('/supervisor/legal-pages/create')
+            ->assertOk();
+
+        Livewire::actingAs($admin, 'admin')
+            ->test(CreateLegalPagePage::class)
+            ->fillForm([
+                'title' => 'سياسة إضافية',
+                'slug' => 'invalid/slug',
+                'content' => '<h2>عنوان آمن</h2><script>alert(1)</script>',
+                'version' => 1,
+                'is_published' => true,
+            ])
+            ->call('create')
+            ->assertHasFormErrors(['slug'])
+            ->fillForm(['slug' => 'terms'])
+            ->call('create')
+            ->assertHasFormErrors(['slug']);
+
+        Livewire::actingAs($admin, 'admin')
+            ->test(CreateLegalPagePage::class)
+            ->fillForm([
+                'title' => 'سياسة إضافية',
+                'slug' => 'additional-policy',
+                'content' => '<h2>عنوان آمن</h2><script>alert(1)</script>',
+                'version' => 1,
+                'is_published' => true,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $createdPage = LegalPage::query()->where('slug', 'additional-policy')->firstOrFail();
+        $this->assertTrue($createdPage->is_published);
+        $this->assertNotNull($createdPage->published_at);
+        $this->assertSame(1, $createdPage->version);
+        $this->assertStringNotContainsString('<script', $createdPage->content);
+        $this->assertSame($admin->id, $createdPage->updated_by_admin_id);
 
         Livewire::actingAs($admin, 'admin')
             ->test(EditLegalPage::class, ['record' => $page->getKey()])
@@ -95,7 +137,7 @@ class LegalPagesTest extends TestCase
 
     public function test_update_action_bumps_version_once_creates_revision_and_invalidates_cache(): void
     {
-        $this->seed(LegalPageSeeder::class);
+        $this->seed(LegalPagesSeeder::class);
         $page = LegalPage::query()->where('slug', 'terms')->firstOrFail();
         $admin = Admin::factory()->create();
         $cachedPage = app(LegalPages::class)->published('terms');
@@ -143,7 +185,7 @@ class LegalPagesTest extends TestCase
 
     public function test_registration_requires_consent_and_records_accepted_versions(): void
     {
-        $this->seed(LegalPageSeeder::class);
+        $this->seed(LegalPagesSeeder::class);
         LegalPage::query()->where('slug', 'terms')->update([
             'is_published' => true,
             'published_at' => now(),
@@ -180,7 +222,7 @@ class LegalPagesTest extends TestCase
 
     public function test_registration_is_stopped_until_both_pages_are_published(): void
     {
-        $this->seed(LegalPageSeeder::class);
+        $this->seed(LegalPagesSeeder::class);
 
         $this->get(route('register'))
             ->assertOk()
@@ -198,11 +240,32 @@ class LegalPagesTest extends TestCase
         ])->assertRedirect(route('register'));
 
         $this->assertDatabaseMissing('users', ['email' => 'unavailable-registration@example.test']);
+
+        LegalPage::query()->where('slug', 'terms')->update([
+            'is_published' => true,
+            'published_at' => now(),
+        ]);
+        app(LegalPages::class)->forget('terms');
+
+        $this->get(route('register'))
+            ->assertOk()
+            ->assertSee('التسجيل متوقف مؤقتًا')
+            ->assertDontSee('name="terms_consent"', false);
+
+        LegalPage::query()->where('slug', 'privacy')->update([
+            'is_published' => true,
+            'published_at' => now(),
+        ]);
+        app(LegalPages::class)->forget('privacy');
+
+        $this->get(route('register'))
+            ->assertOk()
+            ->assertSee('name="terms_consent"', false);
     }
 
     public function test_reacceptance_flag_redirects_users_with_outdated_accepted_versions(): void
     {
-        $this->seed(LegalPageSeeder::class);
+        $this->seed(LegalPagesSeeder::class);
         LegalPage::query()->where('slug', 'terms')->update(['is_published' => true, 'version' => 2]);
         LegalPage::query()->where('slug', 'privacy')->update(['is_published' => true, 'version' => 2]);
         app(LegalPages::class)->forget('terms');
@@ -224,5 +287,30 @@ class LegalPagesTest extends TestCase
             ->assertRedirect(route('home'));
 
         $this->assertSame(2, $user->fresh()->terms_version);
+    }
+
+    public function test_legal_pages_seeder_is_idempotent_and_keeps_pages_unpublished(): void
+    {
+        $this->seed(LegalPagesSeeder::class);
+
+        $terms = LegalPage::query()->where('slug', 'terms')->firstOrFail();
+        $privacy = LegalPage::query()->where('slug', 'privacy')->firstOrFail();
+
+        $this->assertSame(1, $terms->version);
+        $this->assertSame(1, $privacy->version);
+        $this->assertFalse($terms->is_published);
+        $this->assertFalse($privacy->is_published);
+        $this->assertStringContainsString('نص تجريبي', $terms->content);
+        $this->assertStringContainsString('نص تجريبي', $privacy->content);
+
+        $terms->update(['title' => 'محتوى مشرف', 'is_published' => true]);
+        $this->seed(LegalPagesSeeder::class);
+
+        $this->assertDatabaseHas('legal_pages', [
+            'id' => $terms->id,
+            'title' => 'محتوى مشرف',
+            'is_published' => true,
+        ]);
+        $this->assertSame(2, LegalPage::query()->whereIn('slug', ['terms', 'privacy'])->count());
     }
 }

@@ -16,7 +16,7 @@ class UpdateLegalPage
     ) {}
 
     /**
-     * @param  array{title: string, slug: string, content: string, is_published: bool}  $data
+     * @param  array{title: string, slug?: string, content: string, version?: int|string, is_published: bool}  $data
      */
     public function handle(LegalPage $legalPage, array $data, Admin $admin): LegalPage
     {
@@ -26,11 +26,16 @@ class UpdateLegalPage
             $content = $this->sanitizer->sanitize($data['content']);
             $contentChanged = $page->title !== $title || $page->content !== $content;
             $isPublished = (bool) $data['is_published'];
-
+            $version = max(
+                $page->version + (int) $contentChanged,
+                (int) ($data['version'] ?? $page->version),
+            );
+            $versionChanged = $version > $page->version;
             $page->fill([
+                'slug' => $data['slug'] ?? $page->slug,
                 'title' => $title,
                 'content' => $content,
-                'version' => $contentChanged ? $page->version + 1 : $page->version,
+                'version' => $version,
                 'is_published' => $isPublished,
                 'published_at' => $isPublished
                     ? ($page->is_published && $page->published_at ? $page->published_at : now())
@@ -39,7 +44,7 @@ class UpdateLegalPage
             ]);
             $page->save();
 
-            if ($contentChanged) {
+            if ($contentChanged || $versionChanged) {
                 $page->revisions()->create([
                     'version' => $page->version,
                     'title' => $page->title,
@@ -51,6 +56,7 @@ class UpdateLegalPage
             return $page->refresh();
         });
 
+        $this->legalPages->forget($legalPage->slug);
         $this->legalPages->forget($updatedPage->slug);
 
         return $updatedPage;

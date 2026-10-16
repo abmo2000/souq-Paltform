@@ -23,6 +23,7 @@ class EditLegalPage extends EditRecord
         return [
             Action::make('viewPublic')
                 ->label('View public page')
+                ->visible(fn (): bool => in_array($record->slug, ['terms', 'privacy'], true))
                 ->url(fn (): string => route($record->slug === 'terms' ? 'legal.terms' : 'legal.privacy'))
                 ->openUrlInNewTab(),
         ];

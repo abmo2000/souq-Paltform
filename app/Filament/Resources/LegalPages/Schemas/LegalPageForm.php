@@ -18,11 +18,15 @@ class LegalPageForm
                     ->required()
                     ->maxLength(255),
                 TextInput::make('slug')
-                    ->disabled()
-                    ->dehydrated(false),
+                    ->required()
+                    ->maxLength(255)
+                    ->rules(['regex:/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/'])
+                    ->unique(ignoreRecord: true),
                 TextInput::make('version')
-                    ->disabled()
-                    ->dehydrated(false),
+                    ->required()
+                    ->integer()
+                    ->minValue(fn (?LegalPage $record): int => $record?->version ?? 1)
+                    ->default(1),
                 TextInput::make('updated_by_admin_id')
                     ->label('Last updated by')
                     ->formatStateUsing(fn (?LegalPage $record): string => $record?->updatedByAdmin?->name ?? '—')

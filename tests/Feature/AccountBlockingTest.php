@@ -9,7 +9,7 @@ use App\Models\Admin;
 use App\Models\LegalPage;
 use App\Models\User;
 use App\Models\UserModerationLog;
-use Database\Seeders\LegalPageSeeder;
+use Database\Seeders\LegalPagesSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -237,7 +237,7 @@ class AccountBlockingTest extends TestCase
 
     public function test_blocking_fields_cannot_be_mass_assigned_or_set_through_registration(): void
     {
-        $this->seed(LegalPageSeeder::class);
+        $this->seed(LegalPagesSeeder::class);
         LegalPage::query()->update(['is_published' => true]);
 
         $user = User::factory()->create();
