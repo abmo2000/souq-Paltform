@@ -23,7 +23,7 @@ return [
         'active_user_days' => 7,
         'online_user_minutes' => 5,
     ],
-    'presence_heartbeat_seconds' => 45,
+    'presence_heartbeat_seconds' => 120,
     'profile_image' => [
         'avatar_max_kb' => 2048,
         'cover_max_kb' => 4096,

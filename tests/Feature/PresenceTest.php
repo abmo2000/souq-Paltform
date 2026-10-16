@@ -53,6 +53,7 @@ class PresenceTest extends TestCase
 
     public function test_presence_heartbeat_interval_is_shorter_than_the_online_window(): void
     {
+        $this->assertSame(120, (int) config('souq.presence_heartbeat_seconds'));
         $this->assertLessThan(
             (int) config('souq.stats.online_user_minutes') * 60,
             (int) config('souq.presence_heartbeat_seconds'),
