@@ -35,7 +35,8 @@ class SiteBrandingManagementTest extends TestCase
         $this->get(route('home'))
             ->assertOk()
             ->assertSee('/storage/site-brandings/market-logo.webp')
-            ->assertSee('aria-label="سوق"', false);
+            ->assertSee('aria-label="Qaid Store"', false)
+            ->assertSee('Qaid Store');
 
         $this->get(route('login'))
             ->assertOk()
@@ -50,7 +51,7 @@ class SiteBrandingManagementTest extends TestCase
     {
         $this->get(route('home'))
             ->assertOk()
-            ->assertSee('aria-label="سوق"', false)
+            ->assertSee('aria-label="Qaid Store"', false)
             ->assertSee('سوق');
     }
 

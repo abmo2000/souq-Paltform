@@ -1,0 +1,35 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class MobileNavigationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_guest_sees_mobile_navigation_for_home_login_and_registration(): void
+    {
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('aria-label="التنقل الرئيسي"', false)
+            ->assertSee('md:hidden', false)
+            ->assertSee(route('login'))
+            ->assertSee(route('register'));
+    }
+
+    public function test_authenticated_user_sees_mobile_navigation_for_core_sections(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->get(route('home'))
+            ->assertOk()
+            ->assertSee(route('home'))
+            ->assertSee(route('my-posts'))
+            ->assertSee(route('posts.create'))
+            ->assertSee(route('notifications.index'))
+            ->assertSee(route('profile'))
+            ->assertSee('aria-current="page"', false);
+    }
+}
