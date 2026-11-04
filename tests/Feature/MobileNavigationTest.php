@@ -17,7 +17,9 @@ class MobileNavigationTest extends TestCase
             ->assertSee('aria-label="التنقل الرئيسي"', false)
             ->assertSee('md:hidden', false)
             ->assertSee(route('login'))
-            ->assertSee(route('register'));
+            ->assertSee(route('register'))
+            ->assertSee('class="hidden md:inline-flex rounded-full border', false)
+            ->assertSee('class="hidden md:inline-flex rounded-full bg-', false);
     }
 
     public function test_authenticated_user_sees_mobile_navigation_for_core_sections(): void

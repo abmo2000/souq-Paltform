@@ -67,10 +67,10 @@
                                 </button>
                             </form>
                         @else
-                            <a href="{{ route('login') }}" class="rounded-full border border-[var(--page-border)] bg-[var(--page-surface)] px-2 py-2 text-sm font-semibold text-[var(--page-text)] hover:bg-[var(--page-surface-soft)] sm:px-3">
+                            <a href="{{ route('login') }}" class="hidden md:inline-flex rounded-full border border-[var(--page-border)] bg-[var(--page-surface)] px-2 py-2 text-sm font-semibold text-[var(--page-text)] hover:bg-[var(--page-surface-soft)] sm:px-3">
                                 {{ __('ui.login') }}
                             </a>
-                            <a href="{{ route('register') }}" class="rounded-full bg-[var(--page-accent)] px-2 py-2 text-sm font-bold text-[var(--page-accent-contrast)] shadow-sm shadow-[var(--page-shadow)] hover:brightness-105 sm:px-3">
+                            <a href="{{ route('register') }}" class="hidden md:inline-flex rounded-full bg-[var(--page-accent)] px-2 py-2 text-sm font-bold text-[var(--page-accent-contrast)] shadow-sm shadow-[var(--page-shadow)] hover:brightness-105 sm:px-3">
                                 {{ __('ui.create_account') }}
                             </a>
                         @endauth
